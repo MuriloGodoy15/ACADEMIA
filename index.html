@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Academia do João - Protótipo</title>
+<style>
+/* ============================
+   CSS: tema escuro, layout dashboard
+   Separado dentro do mesmo arquivo conforme pedido
+   ============================ */
+
+/* Reset simples */
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+html,body,#app { height: 100%; }
+body { background: #0b0f14; color: #e6eef6; -webkit-font-smoothing:antialiased; }
+
+/* Layout */
+.container { display: flex; height: 100vh; overflow: hidden; }
+.sidebar {
+  width: 260px; background: linear-gradient(180deg,#071018,#0f1922);
+  border-right: 1px solid rgba(255,255,255,0.03); padding: 20px; display:flex; flex-direction:column;
+}
+.brand { font-weight:700; letter-spacing:0.6px; margin-bottom:18px; font-size:18px; color:#cfe8ff; }
+.menu { display:flex; flex-direction:column; gap:6px; margin-top:14px; }
+.menu button {
+  background:transparent; color:#b8d5ee; border:0; text-align:left; padding:10px 12px; border-radius:8px; cursor:pointer;
+  display:flex; align-items:center; gap:10px; font-size:15px;
+}
+.menu button.active { background: linear-gradient(90deg, rgba(99,139,255,0.15), rgba(99,139,255,0.06)); color:#dff1ff; box-shadow:0 6px 18px rgba(6,30,60,0.25); }
+.sidebar .muted { color:#8eaac8; font-size:13px; margin-top:auto; }
+
+/* Main area */
+.main { flex:1; padding:22px; overflow:auto; }
+.header { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; }
+.header h1 { font-size:20px; color:#eaf6ff; }
+.header .small { color:#9fb9d6; font-size:14px; }
+
+/* Grid cards */
+.grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin-bottom:18px; }
+.card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border:1px solid rgba(255,255,255,0.03); padding:16px; border-radius:12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+.stat { font-size:22px; font-weight:700; color:#e9f8ff; }
+.stat-sub { color:#9fb9d6; margin-top:6px; font-size:13px; }
+
+/* Forms and lists */
+.toolbar { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+.btn { padding:8px 12px; border-radius:8px; border:0; cursor:pointer; font-weight:600; }
+.btn.primary { background:#5b83ff; color:white; }
+.btn.ghost { background:transparent; color:#b8d5ee; border:1px solid rgba(255,255,255,0.03); }
+.form-row { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+.input, select, textarea {
+  background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.03);
+  color:#e6eef6; padding:8px 10px; border-radius:8px; min-width:0;
+}
+.table { width:100%; border-collapse:collapse; }
+.table th, .table td { padding:10px 8px; text-align:left; border-bottom:1px dashed rgba(255,255,255,0.03); font-size:14px; color:#dff1ff; }
+.small-muted { color:#9fb9d6; font-size:13px; }
+
+/* Buttons per-row */
+.row-actions { display:flex; gap:6px; }
+.icon-btn { padding:6px 8px; border-radius:8px; border:0; cursor:pointer; font-weight:700; background:transparent; color:#cfe8ff; }
+.icon-btn.danger { color:#ffb4b4; }
+.tag { padding:6px 8px; border-radius:999px; font-size:12px; font-weight:700; display:inline-block; }
+
+/* Status colors */
+.status-Agendado { background:#1b2a3a; color:#9fb9d6; }
+.status-Confirmado { background:#0f3b25; color:#9ff2cf; }
+.status-Pago { background:#1a2b3a; color:#8ef6b2; }
+.status-Cancelado { background:#3d1a1a; color:#ffb4b4; }
+.status-Concluído { background:#2b2a16; color:#ffe9a8; }
+
+/* Responsive behavior */
+@media (max-width:900px) {
+  .sidebar { display:none; }
+  .container { flex-direction:column; }
+}
+/* tiny helpers */
+.hint { color:#9fb9d6; font-size:13px; margin-top:6px; }
+.center { display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div id="app" class="container">
+  <aside class="sidebar" role="navigation" aria-label="Menu lateral">
+    <div class="brand">Academia do João <span style="font-size:12px;color:#6fa7ff;">protótipo</span></div>
+    <div class="menu" id="menu">
+      <button data-section="dashboard" class="active">📊 Dashboard</button>
+      <button data-section="alunos">👥 Alunos</button>
+      <button data-section="treinos">🏋️ Gerador de Treinos</button>
+      <button data-section="agenda">📅 Agenda</button>
+      <button data-section="financeiro">💳 Financeiro</button>
+    </div>
+    <div class="muted">
+      Versão local • Dados salvos no navegador<br/>
+      <div style="margin-top:10px;">
+        <button id="btn-reset" class="btn ghost" style="width:100%;">Resetar dados</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="header">
+      <h1 id="page-title">Dashboard</h1>
+      <div class="small">Protótipo offline • LocalStorage</div>
+    </div>
+
+    <!-- Dashboard -->
+    <section id="section-dashboard">
+      <div class="grid" id="dashboard-stats">
+        <div class="card">
+          <div class="stat" id="stat-alunos">0</div>
+          <div class="stat-sub">Total de alunos</div>
+        </div>
+        <div class="card">
+          <div class="stat" id="stat-agendamentos">0</div>
+          <div class="stat-sub">Total de agendamentos</div>
+        </div>
+        <div class="card">
+          <div class="stat" id="stat-pagamentos">0</div>
+          <div class="stat-sub">Total de pagamentos</div>
+        </div>
+        <div class="card">
+          <div class="stat" id="stat-faturamento">R$ 0,00</div>
+          <div class="stat-sub">Valor total recebido</div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3 style="margin-bottom:8px;">Visão rápida</h3>
+          <p class="small-muted">Resumo dos últimos agendamentos e pagamentos.</p>
+          <div id="quick-list" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:8px;">Ações</h3>
+          <div class="toolbar">
+            <button id="btn-demo" class="btn primary">Carregar dados de exemplo</button>
+            <button id="btn-clear-demo" class="btn ghost">Limpar tudo</button>
+          </div>
+          <p class="hint">Use "Carregar dados de exemplo" para experimentar rapidamente.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alunos -->
+    <section id="section-alunos" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Gestão de Alunos</h2>
+        <div class="toolbar">
+          <button id="open-add-aluno" class="btn primary">+ Novo Aluno</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <form id="form-aluno">
+          <input type="hidden" id="aluno-id" />
+          <div class="form-row">
+            <input id="aluno-nome" class="input" placeholder="Nome" required />
+            <input id="aluno-peso" class="input" placeholder="Peso (kg)" type="number" step="0.1" />
+            <input id="aluno-altura" class="input" placeholder="Altura (m)" type="number" step="0.01" />
+            <select id="aluno-objetivo" class="input">
+              <option value="hipertrofia">Hipertrofia</option>
+              <option value="emagrecimento">Emagrecimento</option>
+              <option value="força">Força</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" id="cancel-aluno" class="btn ghost">Cancelar</button>
+            <button type="submit" class="btn primary">Salvar aluno</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Lista de Alunos</h3>
+        <p class="small-muted">Clique em editar para modificar dados.</p>
+        <div style="overflow:auto; max-height:420px; margin-top:8px;">
+          <table class="table" id="table-alunos">
+            <thead><tr><th>Nome</th><th>Peso</th><th>Altura</th><th>Objetivo</th><th>Ações</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gerador de Treinos -->
+    <section id="section-treinos" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Gerador Inteligente de Treino</h2>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <form id="form-treino">
+          <div class="form-row">
+            <select id="treino-aluno" class="input"></select>
+            <select id="treino-nivel" class="input">
+              <option value="iniciante">Iniciante</option>
+              <option value="intermediario">Intermediário</option>
+              <option value="avancado">Avançado</option>
+            </select>
+            <select id="treino-frequencia" class="input">
+              <option value="3">3 dias/semana</option>
+              <option value="4">4 dias/semana</option>
+              <option value="5">5 dias/semana</option>
+            </select>
+            <button class="btn primary" id="btn-gerar-treino" type="button">Gerar treino</button>
+          </div>
+        </form>
+        <p class="hint">O gerador monta divisiões de treino e sugere exercícios, séries e repetições conforme objetivo e nível.</p>
+      </div>
+
+      <div id="treino-result"></div>
+    </section>
+
+    <!-- Agenda -->
+    <section id="section-agenda" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Agenda de Personal Trainer</h2>
+        <div class="toolbar">
+          <button id="open-add-agenda" class="btn primary">+ Novo Agendamento</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <form id="form-agendamento">
+          <input type="hidden" id="agendamento-id" />
+          <div class="form-row">
+            <select id="ag-aluno" class="input"></select>
+            <input id="ag-personal" class="input" placeholder="Nome do personal" />
+            <input id="ag-data" class="input" type="date" />
+            <input id="ag-hora" class="input" type="time" />
+            <select id="ag-tipo" class="input">
+              <option value="musculação">Musculação</option>
+              <option value="funcional">Funcional</option>
+              <option value="cardio">Cardio</option>
+              <option value="avaliação">Avaliação</option>
+            </select>
+            <input id="ag-valor" class="input" placeholder="Valor (R$)" type="number" step="0.01" />
+            <select id="ag-status" class="input">
+              <option>Agendado</option>
+              <option>Confirmado</option>
+              <option>Pago</option>
+              <option>Cancelado</option>
+              <option>Concluído</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" id="cancel-agendamento" class="btn ghost">Cancelar</button>
+            <button type="submit" class="btn primary">Salvar agendamento</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Lista de Agendamentos</h3>
+        <div style="overflow:auto; max-height:420px; margin-top:8px;">
+          <table class="table" id="table-agenda">
+            <thead><tr><th>Aluno</th><th>Personal</th><th>Data</th><th>Hora</th><th>Tipo</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Financeiro -->
+    <section id="section-financeiro" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Financeiro</h2>
+        <div class="toolbar">
+          <button id="open-add-pagamento" class="btn primary">+ Registrar Pagamento</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <form id="form-pagamento">
+          <input type="hidden" id="pag-id" />
+          <div class="form-row">
+            <select id="pag-aluno" class="input"></select>
+            <input id="pag-descricao" class="input" placeholder="Descrição" />
+            <input id="pag-valor" class="input" placeholder="Valor (R$)" type="number" step="0.01" />
+            <input id="pag-data" class="input" type="date" />
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" id="cancel-pagamento" class="btn ghost">Cancelar</button>
+            <button type="submit" class="btn primary">Salvar pagamento</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Lista de Pagamentos</h3>
+        <div style="overflow:auto; max-height:420px; margin-top:8px;">
+          <table class="table" id="table-pagamentos">
+            <thead><tr><th>Aluno</th><th>Descrição</th><th>Valor</th><th>Data</th><th>Ações</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;">
+          <strong>Faturamento total:</strong> <span id="faturamento-total">R$ 0,00</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ============================
+   JavaScript: lógica, modelos e persistência
+   Tudo dentro do mesmo arquivo conforme solicitado
+   ============================ */
+
+/* ---------- Helpers de LocalStorage ---------- */
+const DB = {
+  keyStudents: 'gym_students_v1',
+  keyAppointments: 'gym_appointments_v1',
+  keyPayments: 'gym_payments_v1',
+
+  load(key) {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  },
+  save(key, data) {
+    localStorage.setItem(key, JSON.stringify(data));
+  },
+  clearAll() {
+    localStorage.removeItem(this.keyStudents);
+    localStorage.removeItem(this.keyAppointments);
+    localStorage.removeItem(this.keyPayments);
+  }
+};
+
+/* ---------- Estado local (carregado de LocalStorage) ---------- */
+let students = DB.load(DB.keyStudents);
+let appointments = DB.load(DB.keyAppointments);
+let payments = DB.load(DB.keyPayments);
+
+/* ---------- Utilitários ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const money = v => {
+  const n = Number(v) || 0;
+  return n.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+};
+const uid = () => Math.random().toString(36).slice(2,9);
+
+/* ---------- Navegação entre seções ---------- */
+const menuButtons = $$('#menu button');
+menuButtons.forEach(btn => btn.addEventListener('click', () => {
+  menuButtons.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const section = btn.dataset.section;
+  showSection(section);
+}));
+
+function showSection(name) {
+  $$('#main section').forEach(s => s.style.display='none');
+  const id = '#section-' + name;
+  const el = document.querySelector(id);
+  if (el) el.style.display = 'block';
+  $('#page-title').textContent = {
+    dashboard: 'Dashboard',
+    alunos: 'Gestão de Alunos',
+    treinos: 'Gerador de Treinos',
+    agenda: 'Agenda de Personal Trainer',
+    financeiro: 'Financeiro'
+  }[name] || 'Dashboard';
+  // atualiza conteúdo relevante
+  refreshAll();
+}
+
+/* ---------- Inicialização: render e binds ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  bindButtons();
+  refreshAll();
+});
+
+/* ---------- Binds de botões principais ---------- */
+function bindButtons() {
+  // Resetar dados
+  $('#btn-reset').addEventListener('click', () => {
+    if (!confirm('Deseja realmente resetar todos os dados locais?')) return;
+    DB.clearAll();
+    students = []; appointments = []; payments = [];
+    refreshAll();
+    alert('Dados removidos.');
+  });
+
+  // Demo
+  $('#btn-demo').addEventListener('click', () => {
+    loadDemoData();
+    refreshAll();
+  });
+
+  $('#btn-clear-demo').addEventListener('click', () => {
+    if (!confirm('Limpar todos os dados e começar do zero?')) return;
+    DB.clearAll();
+    students = []; appointments = []; payments = [];
+    refreshAll();
+  });
+
+  // Navegação quick open
+  $('#open-add-aluno').addEventListener('click', () => {
+    showSection('alunos');
+    // focus
+    setTimeout(()=>$('#aluno-nome').focus(),80);
+  });
+
+  $('#open-add-agenda').addEventListener('click', () => {
+    showSection('agenda');
+    setTimeout(()=>$('#ag-aluno').focus(),80);
+  });
+
+  $('#open-add-pagamento').addEventListener('click', () => {
+    showSection('financeiro');
+    setTimeout(()=>$('#pag-aluno').focus(),80);
+  });
+
+  // Form aluno
+  $('#form-aluno').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('#aluno-id').value;
+    const nome = $('#aluno-nome').value.trim();
+    if (!nome) { alert('Nome é obrigatório'); return; }
+    const peso = parseFloat($('#aluno-peso').value) || null;
+    const altura = parseFloat($('#aluno-altura').value) || null;
+    const objetivo = $('#aluno-objetivo').value;
+
+    if (id) {
+      // editar
+      const idx = students.findIndex(s=>s.id===id);
+      if (idx>=0) {
+        students[idx] = {...students[idx], nome, peso, altura, objetivo};
+      }
+    } else {
+      // novo
+      students.push({ id: uid(), nome, peso, altura, objetivo, createdAt: new Date().toISOString() });
+    }
+    DB.save(DB.keyStudents, students);
+    $('#form-aluno').reset();
+    $('#aluno-id').value = '';
+    refreshAll();
+  });
+
+  $('#cancel-aluno').addEventListener('click', () => {
+    $('#form-aluno').reset();
+    $('#aluno-id').value = '';
+  });
+
+  // Form agendamento
+  $('#form-agendamento').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('#agendamento-id').value;
+    const alunoId = $('#ag-aluno').value;
+    const personal = $('#ag-personal').value.trim();
+    const data = $('#ag-data').value;
+    const hora = $('#ag-hora').value;
+    const tipo = $('#ag-tipo').value;
+    const valor = parseFloat($('#ag-valor').value) || 0;
+    const status = $('#ag-status').value;
+
+    if (!alunoId || !data || !hora) { alert('Aluno, data e hora são obrigatórios'); return; }
+
+    if (id) {
+      const idx = appointments.findIndex(a=>a.id===id);
+      if (idx>=0) {
+        appointments[idx] = {...appointments[idx], alunoId, personal, data, hora, tipo, valor, status};
+      }
+    } else {
+      appointments.push({
+        id: uid(), alunoId, personal, data, hora, tipo, valor, status, createdAt: new Date().toISOString()
+      });
+    }
+    DB.save(DB.keyAppointments, appointments);
+
+    // se status Pago -> registra pagamento automaticamente
+    if (status === 'Pago') {
+      const appt = appointments.find(a => a.alunoId === alunoId && a.status === 'Pago' && a.data === data && a.hora === hora);
+      if (appt) registerPayment({ alunoId, descricao: `Sessão ${tipo} - ${data} ${hora}`, valor, data });
+    }
+
+    $('#form-agendamento').reset();
+    $('#agendamento-id').value = '';
+    refreshAll();
+  });
+
+  $('#cancel-agendamento').addEventListener('click', () => {
+    $('#form-agendamento').reset();
+    $('#agendamento-id').value = '';
+  });
+
+  // Form pagamento
+  $('#form-pagamento').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('#pag-id').value;
+    const alunoId = $('#pag-aluno').value;
+    const descricao = $('#pag-descricao').value.trim() || 'Pagamento';
+    const valor = parseFloat($('#pag-valor').value) || 0;
+    const data = $('#pag-data').value || new Date().toISOString().slice(0,10);
+    if (!alunoId || valor <= 0) { alert('Aluno e valor válido são obrigatórios'); return; }
+
+    if (id) {
+      const idx = payments.findIndex(p=>p.id===id);
+      if (idx>=0) payments[idx] = {...payments[idx], alunoId, descricao, valor, data};
+    } else {
+      payments.push({ id: uid(), alunoId, descricao, valor, data, createdAt: new Date().toISOString() });
+    }
+    DB.save(DB.keyPayments, payments);
+
+    $('#form-pagamento').reset();
+    $('#pag-id').value = '';
+    refreshAll();
+  });
+
+  $('#cancel-pagamento').addEventListener('click', () => {
+    $('#form-pagamento').reset();
+    $('#pag-id').value = '';
+  });
+
+  // Gerador de treino
+  $('#btn-gerar-treino').addEventListener('click', () => {
+    const alunoId = $('#treino-aluno').value;
+    const nivel = $('#treino-nivel').value;
+    const freq = parseInt($('#treino-frequencia').value,10);
+    if (!alunoId) { alert('Escolha um aluno'); return; }
+    const aluno = students.find(s => s.id === alunoId);
+    renderTreino( generateProgram(aluno, nivel, freq) );
+  });
+}
+
+/* ---------- Renderização geral (tabelas, selects, dashboard) ---------- */
+function refreshAll() {
+  // reload from storage (em caso de alteração externa)
+  students = DB.load(DB.keyStudents);
+  appointments = DB.load(DB.keyAppointments);
+  payments = DB.load(DB.keyPayments);
+
+  renderStudentsTable();
+  renderAgendaTable();
+  renderPaymentsTable();
+  fillSelects();
+  renderDashboard();
+}
+
+/* ---------- Alunos: CRUD UI ---------- */
+function renderStudentsTable() {
+  const tbody = $('#table-alunos tbody');
+  tbody.innerHTML = '';
+  if (students.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="small-muted">Nenhum aluno cadastrado</td></tr>';
+    return;
+  }
+  students.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(s.nome)}</td>
+      <td>${s.peso ? s.peso + ' kg' : '-'}</td>
+      <td>${s.altura ? s.altura + ' m' : '-'}</td>
+      <td>${capitalize(s.objetivo || '-')}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" data-action="edit" data-id="${s.id}">✏️</button>
+          <button class="icon-btn danger" data-action="delete" data-id="${s.id}">🗑️</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === 'edit') openEditAluno(id);
+      if (action === 'delete') {
+        if (!confirm('Excluir aluno? Essa ação não remove agendamentos ou pagamentos relacionados automaticamente.')) return;
+        students = students.filter(s => s.id !== id);
+        DB.save(DB.keyStudents, students);
+        refreshAll();
+      }
+    });
+  });
+}
+
+function openEditAluno(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  $('#aluno-id').value = s.id;
+  $('#aluno-nome').value = s.nome;
+  $('#aluno-peso').value = s.peso || '';
+  $('#aluno-altura').value = s.altura || '';
+  $('#aluno-objetivo').value = s.objetivo || 'hipertrofia';
+  showSection('alunos');
+}
+
+/* ---------- Agenda: CRUD UI e ações (pagar, remarcar, cancelar) ---------- */
+function renderAgendaTable() {
+  const tbody = $('#table-agenda tbody');
+  tbody.innerHTML = '';
+  if (appointments.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="small-muted">Nenhum agendamento</td></tr>';
+    return;
+  }
+  // ordenar por data/hora
+  const sorted = appointments.slice().sort((a,b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+  sorted.forEach(a => {
+    const aluno = students.find(s=>s.id===a.alunoId);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${aluno ? escapeHtml(aluno.nome) : '<i>Aluno removido</i>'}</td>
+      <td>${escapeHtml(a.personal||'-')}</td>
+      <td>${a.data}</td>
+      <td>${a.hora}</td>
+      <td>${escapeHtml(a.tipo)}</td>
+      <td>${money(a.valor)}</td>
+      <td><span class="tag status-${a.status.replace('ã','a').replace('ó','o')}">${a.status}</span></td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" data-action="edit" data-id="${a.id}">✏️</button>
+          <button class="icon-btn" data-action="pagar" data-id="${a.id}">💵</button>
+          <button class="icon-btn" data-action="remarcar" data-id="${a.id}">🔁</button>
+          <button class="icon-btn danger" data-action="cancel" data-id="${a.id}">❌</button>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      const ag = appointments.find(x=>x.id===id);
+      if (!ag) { refreshAll(); return; }
+      if (action === 'edit') openEditAgendamento(id);
+      if (action === 'pagar') {
+        // marca como pago + cria payment
+        ag.status = 'Pago';
+        DB.save(DB.keyAppointments, appointments);
+        registerPayment({ alunoId: ag.alunoId, descricao: `Sessão ${ag.tipo} - ${ag.data} ${ag.hora}`, valor: ag.valor, data: ag.data });
+        refreshAll();
+        alert('Agendamento marcado como Pago e pagamento registrado.');
+      }
+      if (action === 'remarcar') {
+        const newDate = prompt('Nova data (YYYY-MM-DD):', ag.data);
+        const newTime = prompt('Nova hora (HH:MM):', ag.hora);
+        if (newDate && newTime) {
+          ag.data = newDate; ag.hora = newTime; ag.status = 'Agendado';
+          DB.save(DB.keyAppointments, appointments);
+          refreshAll();
+        }
+      }
+      if (action === 'cancel') {
+        if (!confirm('Deseja cancelar essa sessão?')) return;
+        ag.status = 'Cancelado';
+        DB.save(DB.keyAppointments, appointments);
+        refreshAll();
+      }
+    });
+  });
+}
+
+function openEditAgendamento(id) {
+  const a = appointments.find(x=>x.id===id);
+  if (!a) return;
+  $('#agendamento-id').value = a.id;
+  $('#ag-aluno').value = a.alunoId || '';
+  $('#ag-personal').value = a.personal || '';
+  $('#ag-data').value = a.data || '';
+  $('#ag-hora').value = a.hora || '';
+  $('#ag-tipo').value = a.tipo || 'musculação';
+  $('#ag-valor').value = a.valor || '';
+  $('#ag-status').value = a.status || 'Agendado';
+  showSection('agenda');
+}
+
+/* ---------- Pagamentos: registrar, listar, deletar ---------- */
+function renderPaymentsTable() {
+  const tbody = $('#table-pagamentos tbody');
+  tbody.innerHTML = '';
+  if (payments.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="small-muted">Nenhum pagamento registrado</td></tr>';
+    $('#faturamento-total').textContent = money(0);
+    return;
+  }
+  const sorted = payments.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  sorted.forEach(p => {
+    const aluno = students.find(s=>s.id===p.alunoId);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${aluno ? escapeHtml(aluno.nome) : '<i>Aluno removido</i>'}</td>
+      <td>${escapeHtml(p.descricao)}</td>
+      <td>${money(p.valor)}</td>
+      <td>${p.data}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" data-action="edit" data-id="${p.id}">✏️</button>
+          <button class="icon-btn danger" data-action="delete" data-id="${p.id}">🗑️</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === 'edit') {
+        const p = payments.find(x=>x.id===id);
+        if (!p) return;
+        $('#pag-id').value = p.id;
+        $('#pag-aluno').value = p.alunoId || '';
+        $('#pag-descricao').value = p.descricao || '';
+        $('#pag-valor').value = p.valor || '';
+        $('#pag-data').value = p.data || '';
+        showSection('financeiro');
+      }
+      if (action === 'delete') {
+        if (!confirm('Excluir pagamento?')) return;
+        payments = payments.filter(x=>x.id!==id);
+        DB.save(DB.keyPayments, payments);
+        refreshAll();
+      }
+    });
+  });
+
+  const total = payments.reduce((s,p)=>s + (Number(p.valor)||0), 0);
+  $('#faturamento-total').textContent = money(total);
+}
+
+/* ---------- Dashboard rendering ---------- */
+function renderDashboard() {
+  $('#stat-alunos').textContent = students.length;
+  $('#stat-agendamentos').textContent = appointments.length;
+  $('#stat-pagamentos').textContent = payments.length;
+  const total = payments.reduce((s,p)=>s + (Number(p.valor)||0), 0);
+  $('#stat-faturamento').textContent = money(total);
+
+  // Quick list: últimos 5 agendamentos + pagamentos
+  const quick = [];
+  const recentAppts = appointments.slice().sort((a,b)=> (b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,4);
+  recentAppts.forEach(a => {
+    const aluno = students.find(s=>s.id===a.alunoId);
+    quick.push(`<div style="margin-bottom:8px;"><strong>${aluno?escapeHtml(aluno.nome):'Aluno removido'}</strong> • ${a.data} ${a.hora} • ${escapeHtml(a.tipo)} • ${a.status}</div>`);
+  });
+  const recentPays = payments.slice().sort((a,b)=> (b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,4);
+  recentPays.forEach(p => {
+    const aluno = students.find(s=>s.id===p.alunoId);
+    quick.push(`<div style="margin-bottom:8px;"><strong>${aluno?escapeHtml(aluno.nome):'Aluno removido'}</strong> pagou ${money(p.valor)} • ${p.data}</div>`);
+  });
+  $('#quick-list').innerHTML = quick.length ? quick.join('') : '<div class="small-muted">Sem ações recentes</div>';
+}
+
+/* ---------- Selects preenchimento ---------- */
+function fillSelects() {
+  // alunos selects
+  const selects = ['#treino-aluno','#ag-aluno','#pag-aluno','#pag-aluno','#pag-aluno','#pag-aluno','#treino-aluno'];
+  const uniqueSelects = Array.from(new Set(selects));
+  uniqueSelects.forEach(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    el.innerHTML = '<option value="">-- selecionar --</option>';
+    students.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id; opt.textContent = s.nome;
+      el.appendChild(opt);
+    });
+  });
+}
+
+/* ---------- Pagamentos utilitário ---------- */
+function registerPayment({ alunoId, descricao, valor, data }) {
+  payments.push({ id: uid(), alunoId, descricao, valor: Number(valor)||0, data: data || new Date().toISOString().slice(0,10), createdAt: new Date().toISOString() });
+  DB.save(DB.keyPayments, payments);
+}
+
+/* ---------- Treino generator (inteligente) ---------- */
+
+/*
+  Estratégia simplificada mas útil:
+  - Base de exercícios por objetivo
+  - Divisões por frequência:
+    3 dias -> full body / push-pull-legs (escolhe push/pull/legs)
+    4 dias -> upper/lower split
+    5 dias -> divisão por músculos principal (peito, costas, pernas, ombro+braço, full/cardio)
+  - Séries/reps ajustadas por nível e objetivo
+*/
+
+const EXERCISES = {
+  hipertrofia: {
+    iniciante: ['Supino reto','Remada curvada','Agachamento livre','Puxada na barra','Desenvolvimento com halteres','Rosca direta','Tríceps pulley','Leg press'],
+    intermediario: ['Supino reto com barra','Remada com halteres','Agachamento frontal','Puxada pegada aberta','Desenvolvimento militar','Rosca alternada','Mergulho no banco','Stiff'],
+    avancado: ['Supino inclinado','Remada T-bar','Agachamento livre profundo','Barra fixa','Arnold press','Rosca 21','Tríceps testa','Avanço com halteres']
+  },
+  emagrecimento: {
+    iniciante: ['Circuito de esteira leve','Burpees (baixo impacto)','Agachamento com peso corporal','Remada máquina leve','Prancha','Polichinelo adaptado','Bicicleta ergométrica'],
+    intermediario: ['Corrida intervalada','Burpees','Agachamento com salto','Remada intensa','Abdominal bicicleta','Kettlebell swing','Escada'],
+    avancado: ['Sprints','Burpees com salto','Agachamento com barra','Remada intensa','Mountain climbers','Battle ropes','Circuito HIIT']
+  },
+  força: {
+    iniciante: ['Agachamento com halteres','Supino com halteres','Remada barra','Deadlift leve','Press militar leve','Farmer carry'],
+    intermediario: ['Agachamento com barra','Supino pesado','Remada pesada','Deadlift','Press militar','Hip thrust'],
+    avancado: ['Agachamento profundo pesado','Supino competição','Remada pesada 5x5','Deadlift pesadíssimo','Press militar pesado','Power clean']
+  }
+};
+
+function generateProgram(aluno, nivel, freq) {
+  const objetivo = (aluno && aluno.objetivo) ? aluno.objetivo : 'hipertrofia';
+  const pool = EXERCISES[objetivo] && EXERCISES[objetivo][nivel] ? EXERCISES[objetivo][nivel] : EXERCISES['hipertrofia']['iniciante'];
+  // regra de sets/reps por objetivo e nível
+  const meta = {
+    hipertrofia: { iniciante: [3,10-12], intermediario: [3,8-12], avancado: [4,6-12] },
+    emagrecimento: { iniciante: [3,12-20], intermediario: [3,10-18], avancado: [4,8-15] },
+    força: { iniciante: [3,5-6], intermediario: [4,3-6], avancado: [5,1-5] }
+  };
+  const repHint = {
+    hipertrofia: { iniciante: '8-12', intermediario: '6-10', avancado: '6-8' },
+    emagrecimento: { iniciante: '12-20', intermediario: '10-18', avancado: '8-15' },
+    força: { iniciante: '4-6', intermediario: '3-5', avancado: '1-5' }
+  };
+
+  const weekdays = ['Segunda','Terça','Quarta','Quinta','Sexta'];
+  let plan = { aluno, objetivo, nivel, freq, days: [] };
+
+  // Distribuição simples por freq
+  if (freq === 3) {
+    // push/pull/legs
+    const splits = [
+      { name:'Push', groups:['Peito','Ombro','Tríceps'] },
+      { name:'Pull', groups:['Costas','Bíceps'] },
+      { name:'Legs', groups:['Pernas','Glúteos'] }
+    ];
+    for (let i=0;i<3;i++) {
+      plan.days.push( makeDay(weekdays[i], splits[i], pool, objetivo, nivel) );
+    }
+  } else if (freq === 4) {
+    // upper/lower x2
+    plan.days.push(makeDay('Segunda',{name:'Upper',groups:['Peito','Costas','Ombro']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Terça',{name:'Lower',groups:['Pernas']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Quinta',{name:'Upper',groups:['Peito','Costas','Ombro']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Sexta',{name:'Lower',groups:['Pernas']}, pool, objetivo, nivel));
+  } else if (freq === 5) {
+    // peito, costas, pernas, ombro+braço, cardio/funcional
+    plan.days.push(makeDay('Segunda',{name:'Peito',groups:['Peito']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Terça',{name:'Costas',groups:['Costas']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Quarta',{name:'Pernas',groups:['Pernas']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Quinta',{name:'Ombro/Braço',groups:['Ombro','Braço']}, pool, objetivo, nivel));
+    plan.days.push(makeDay('Sexta',{name:'Cardio/Funcional',groups:['Cardio']}, pool, objetivo, nivel));
+  }
+
+  return plan;
+
+  function makeDay(dayName, split, pool, objetivo, nivel) {
+    // escolhe 4-6 exercícios por dia dependendo do split e do nível
+    const count = split.groups.includes('Pernas') ? (nivel==='avancado' ? 6 : 5) : (nivel==='iniciante' ? 4 : 5);
+    const chosen = shuffle(pool).slice(0,count);
+    return {
+      dayName,
+      splitName: split.name,
+      exercises: chosen.map(ex => ({
+        name: ex,
+        sets: nivel === 'iniciante' ? 3 : (nivel === 'intermediario' ? 4 : 4),
+        reps: repHint[objetivo][nivel] || '8-12'
+      }))
+    };
+  }
+}
+
+function renderTreino(plan) {
+  const cont = $('#treino-result');
+  cont.innerHTML = '';
+  if (!plan) { cont.innerHTML = '<div class="card small-muted">Nenhum treino gerado</div>'; return; }
+  const html = [];
+  html.push(`<div class="card"><h3>Programa para ${escapeHtml(plan.aluno ? plan.aluno.nome : 'Aluno')}</h3>`);
+  html.push(`<p class="small-muted">Objetivo: ${capitalize(plan.objetivo)} • Nível: ${capitalize(plan.nivel)} • ${plan.freq} dias/semana</p>`);
+  plan.days.forEach(d => {
+    html.push(`<div style="margin-top:12px; padding:12px; border-radius:8px; background:rgba(255,255,255,0.01);">`);
+    html.push(`<strong>${d.dayName} — ${escapeHtml(d.splitName)}</strong>`);
+    html.push('<ul style="margin-top:8px;">');
+    d.exercises.forEach(e => {
+      html.push(`<li>${escapeHtml(e.name)} — ${e.sets}x ${escapeHtml(e.reps)}</li>`);
+    });
+    html.push('</ul></div>');
+  });
+  html.push(`<p class="hint">Este plano é um ponto de partida. Ajuste cargas, intervalos e progressão conforme o progresso do aluno.</p>`);
+  html.push('</div>');
+  cont.innerHTML = html.join('');
+}
+
+/* ---------- Utilitários auxiliares ---------- */
+function capitalize(s) {
+  if (!s) return s;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function escapeHtml(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'})[c]);
+}
+function shuffle(arr) { return arr.slice().sort(()=>Math.random()-0.5); }
+
+/* ---------- Demo data para testes rápidos ---------- */
+function loadDemoData() {
+  students = [
+    { id: 's1', nome:'Lucas Pereira', peso:78, altura:1.78, objetivo:'hipertrofia', createdAt: new Date().toISOString() },
+    { id: 's2', nome:'Mariana Silva', peso:62, altura:1.66, objetivo:'emagrecimento', createdAt: new Date().toISOString() },
+    { id: 's3', nome:'André Gomes', peso:90, altura:1.80, objetivo:'força', createdAt: new Date().toISOString() }
+  ];
+  appointments = [
+    { id:'a1', alunoId:'s1', personal:'Carlos', data: nextDate(1), hora:'09:00', tipo:'musculação', valor:80, status:'Agendado', createdAt: new Date().toISOString() },
+    { id:'a2', alunoId:'s2', personal:'Bia', data: nextDate(2), hora:'11:00', tipo:'funcional', valor:70, status:'Confirmado', createdAt: new Date().toISOString() },
+    { id:'a3', alunoId:'s3', personal:'Diego', data: nextDate(0), hora:'18:30', tipo:'avaliação', valor:120, status:'Concluído', createdAt: new Date().toISOString() }
+  ];
+  payments = [
+    { id:'p1', alunoId:'s3', descricao:'Avaliação inicial', valor:120, data: pastDate(2), createdAt: new Date().toISOString() },
+    { id:'p2', alunoId:'s1', descricao:'Mensalidade', valor:150, data: pastDate(10), createdAt: new Date().toISOString() }
+  ];
+  DB.save(DB.keyStudents, students);
+  DB.save(DB.keyAppointments, appointments);
+  DB.save(DB.keyPayments, payments);
+}
+
+function nextDate(addDays=0) {
+  const d = new Date();
+  d.setDate(d.getDate() + addDays);
+  return d.toISOString().slice(0,10);
+}
+function pastDate(subDays=0) {
+  const d = new Date();
+  d.setDate(d.getDate() - subDays);
+  return d.toISOString().slice(0,10);
+}
+
+/* ---------- Inicial: mostra dashboard ---------- */
+showSection('dashboard');
+
+</script>
+</body>
+</html>
